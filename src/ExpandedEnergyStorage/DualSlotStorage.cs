@@ -528,7 +528,7 @@ namespace ExpandedEnergyStorage
                         flowText = "待机 0W";
 
                     msg = $"[扩展储能模块] 总电量 {stats.TotalStoredWh:0}/{stats.TotalCapacityWh:0}Wh " +
-                          $"(本体 {stats.BodyStoredWh:0}/{stats.BaseCapacityWh:0} + 电瓶x{stats.CarBatteryCount} {stats.CarBatteryStoredWh:0}/{stats.CarBatteryCapacityWh:0}) | " +
+                          $"(本体 {stats.BodyStoredWh:0}/{stats.BaseCapacityWh:0} + 车载电池x{stats.CarBatteryCount} {stats.CarBatteryStoredWh:0}/{stats.CarBatteryCapacityWh:0}) | " +
                           $"太阳能 {stats.CurrentSolarWatts:0}/{stats.SolarPeakWatts:0}W ({stats.SolarCount}块, {envText}) | " +
                           $"{flowText} (充放上限 {stats.MaxPowerLimitWatts:0}W) | 小电池 {stats.SmallBatteryCount}节";
                 }
@@ -540,7 +540,7 @@ namespace ExpandedEnergyStorage
                         : (stats.DischargeWatts > 0.5f ? $"Discharging -{stats.DischargeWatts:0}W" : "Idle 0W");
 
                     msg = $"[Expanded Storage] Total {stats.TotalStoredWh:0}/{stats.TotalCapacityWh:0}Wh " +
-                          $"(Core {stats.BodyStoredWh:0}/{stats.BaseCapacityWh:0} + CarBat x{stats.CarBatteryCount} {stats.CarBatteryStoredWh:0}/{stats.CarBatteryCapacityWh:0}) | " +
+                          $"(Core {stats.BodyStoredWh:0}/{stats.BaseCapacityWh:0} + VehBat x{stats.CarBatteryCount} {stats.CarBatteryStoredWh:0}/{stats.CarBatteryCapacityWh:0}) | " +
                           $"Solar {stats.CurrentSolarWatts:0}/{stats.SolarPeakWatts:0}W ({stats.SolarCount} pcs, {envText}) | " +
                           $"{flowText} (Limit {stats.MaxPowerLimitWatts:0}W) | SmallBat {stats.SmallBatteryCount}";
                 }

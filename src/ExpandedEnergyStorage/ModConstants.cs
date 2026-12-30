@@ -8,6 +8,7 @@ namespace ExpandedEnergyStorage
         public const int VanillaSolarPanelTerrainId = 131;
         public const int VanillaEnergyStorageTerrainId = 135;
         public const int CarBatteryItemId = 85;
+        public const int HighPowerSupplyModuleItemId = 86;
 
         // Vanilla item IDs used in recipes
         public const int ItemIronBlock = 8;
@@ -80,10 +81,36 @@ namespace ExpandedEnergyStorage
             return IsBatteryItem(attr);
         }
 
-        public static bool IsCarBattery(ItemData item)
+        /// <summary>
+        /// Matches vanilla VehiclePartConditionUI &amp; RvHousePower.Socket:
+        /// any battery carrying ItemFeatureType.VehicleBattery (e.g. Car Battery 85, High Power Supply Module 86,
+        /// and any future/modded vehicle batteries) can supply power to the grid.
+        /// </summary>
+        public static bool IsVehicleBattery(ItemAttr attr)
         {
-            return item != null && item.itemId == ModConstants.CarBatteryItemId;
+            if (attr == null || attr.itemFeatures == null) return false;
+            for (int i = 0; i < attr.itemFeatures.Count; i++)
+            {
+                if (attr.itemFeatures[i] == ItemFeatureType.VehicleBattery)
+                    return true;
+            }
+            return false;
         }
+
+        public static bool IsVehicleBattery(ItemData item)
+        {
+            if (item == null) return false;
+            if (ItemManager.instance != null)
+            {
+                var attr = ItemManager.instance.GetItemAttrById(item.itemId);
+                if (attr != null)
+                    return IsVehicleBattery(attr);
+            }
+            return item.itemId == ModConstants.CarBatteryItemId ||
+                   item.itemId == ModConstants.HighPowerSupplyModuleItemId;
+        }
+
+        public static bool IsCarBattery(ItemData item) => IsVehicleBattery(item);
 
         public static float GetCapacityWh(ItemData item)
         {
@@ -113,7 +140,9 @@ namespace ExpandedEnergyStorage
                 // Fall back to known car battery capacity if needed.
             }
 
-            return item.itemId == ModConstants.CarBatteryItemId ? 1200f : 0f;
+            if (item.itemId == ModConstants.CarBatteryItemId) return 1200f;
+            if (item.itemId == ModConstants.HighPowerSupplyModuleItemId) return 5000f;
+            return 0f;
         }
 
         public static float GetRemainingWh(ItemData item)

@@ -109,7 +109,7 @@ namespace ExpandedEnergyStorage
 
             PerCarBatteryPowerBonusWatts = config.Bind(
                 "Power", "PerCarBatteryPowerBonusWatts", 250f,
-                "电池槽内每装入 1 块车载电瓶（ID 85），额外提升的充/放电功率上限（W）。");
+                "电池槽内每装入 1 块车载电池（带 VehicleBattery 特性，如电瓶 / 高功率供电模块），额外提升的充/放电功率上限（W）。");
 
             AddContentsWeightWhenLifted = config.Bind(
                 "Carry", "AddContentsWeightWhenLifted", true,

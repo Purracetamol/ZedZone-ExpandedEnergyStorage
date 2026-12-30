@@ -64,7 +64,7 @@ namespace ExpandedEnergyStorage
                     float cap = BatteryPowerHelper.GetCapacityWh(item);
                     float rem = BatteryPowerHelper.GetRemainingWh(item);
 
-                    if (BatteryPowerHelper.IsCarBattery(item))
+                    if (BatteryPowerHelper.IsVehicleBattery(item))
                     {
                         stats.CarBatteryCount++;
                         stats.CarBatteryCapacityWh += cap;
@@ -571,7 +571,7 @@ namespace ExpandedEnergyStorage
                 {
                     var item = batInv.itemList[i];
                     if (item == null || !BatteryPowerHelper.IsBatteryItem(item)) continue;
-                    if (BatteryPowerHelper.IsCarBattery(item)) carBats.Add(item);
+                    if (BatteryPowerHelper.IsVehicleBattery(item)) carBats.Add(item);
                     else smallBats.Add(item);
                 }
             }
@@ -626,7 +626,7 @@ namespace ExpandedEnergyStorage
                     for (int i = 0; i < batInv.itemList.Count; i++)
                     {
                         var item = batInv.itemList[i];
-                        if (BatteryPowerHelper.IsCarBattery(item) && BatteryPowerHelper.GetRemainingWh(item) > 0.0001f)
+                        if (BatteryPowerHelper.IsVehicleBattery(item) && BatteryPowerHelper.GetRemainingWh(item) > 0.0001f)
                             carBats.Add(item);
                     }
                 }
