@@ -260,7 +260,7 @@ namespace ExpandedEnergyStorage
         /// </summary>
         public static void SolveHybridGrid(ProductionManager pm, ProductionManager.ElectricGrid grid, float hours)
         {
-            if (pm == null || grid == null || hours <= 0f) return;
+            if (pm == null || grid == null) return;
 
             float vanillaCapWh = ProductionManager.storageCapacityWh;
             float vanillaChargeW = ProductionManager.storageMaxChargeWattage;
@@ -299,6 +299,7 @@ namespace ExpandedEnergyStorage
                         s.solarGenerationWatt = st.CurrentSolarWatts;
                         s.storageChargeWatt = 0f;
                         s.storageDischargeWatt = 0f;
+                        s.reserveWattage = 0f;
                         totalGenW += st.CurrentSolarWatts;
                         expandedList.Add((s, st));
                     }
@@ -306,29 +307,28 @@ namespace ExpandedEnergyStorage
                     {
                         s.storageChargeWatt = 0f;
                         s.storageDischargeWatt = 0f;
+                        s.reserveWattage = 0f;
                         vanillaStorages.Add(s);
                     }
                 }
             }
 
-            // 2. Total consumer demand
+            // 2. Total consumer demand (matches vanilla SolveElectricGrids)
             float totalDemandW = 0f;
-            var activeConsumers = new List<(ProductionData pd, float demandW)>();
             if (grid.consumers != null)
             {
                 for (int i = 0; i < grid.consumers.Count; i++)
                 {
                     var c = grid.consumers[i];
                     if (c == null || !c.craftFinishFlag || c.powerSwitchOff) continue;
-                    if (c.terrainObjectAttr == null || !c.terrainObjectAttr.electricConsuming) continue;
+                    if (c.terrainObjectAttr == null) continue;
 
                     float ratio = 1f;
                     try { ratio = ProductionManager.GetConsumerDemandRatio(c); } catch { ratio = 1f; }
-                    float dW = Mathf.Max(0f, c.terrainObjectAttr.electricWattage * Mathf.Clamp01(ratio));
+                    float dW = Mathf.Max(0f, c.terrainObjectAttr.electricWattage) * Mathf.Clamp01(ratio);
                     if (dW > 0f)
                     {
                         totalDemandW += dW;
-                        activeConsumers.Add((c, dW));
                     }
                 }
             }
@@ -339,65 +339,67 @@ namespace ExpandedEnergyStorage
             if (totalGenW >= totalDemandW)
             {
                 supplyRatio = 1f;
-                float surplusW = totalGenW - totalDemandW;
-                float surplusWh = surplusW * hours;
-
-                if (surplusWh > 0.0001f)
+                if (hours > 0f)
                 {
-                    // Compute how much each storage can accept this tick.
-                    float totalMaxAcceptWh = 0f;
-                    var vanillaAccept = new float[vanillaStorages.Count];
-                    for (int i = 0; i < vanillaStorages.Count; i++)
+                    float surplusW = totalGenW - totalDemandW;
+                    float surplusWh = surplusW * hours;
+
+                    if (surplusWh > 0.0001f)
                     {
-                        var vs = vanillaStorages[i];
-                        float room = Mathf.Max(0f, vanillaCapWh - vs.storedWh);
-                        float capThisStep = Mathf.Min(room, vanillaChargeW * hours);
-                        vanillaAccept[i] = capThisStep;
-                        totalMaxAcceptWh += capThisStep;
-                    }
-
-                    var expandedAccept = new float[expandedList.Count];
-                    for (int i = 0; i < expandedList.Count; i++)
-                    {
-                        var (_, st) = expandedList[i];
-                        float bodyRoom = Mathf.Max(0f, st.BaseCapacityWh - st.BodyStoredWh);
-                        float carRoom = Mathf.Max(0f, st.CarBatteryCapacityWh - st.CarBatteryStoredWh);
-                        float smallRoom = Mathf.Max(0f, st.SmallBatteryMissingWh);
-                        float totalRoom = bodyRoom + carRoom + smallRoom;
-
-                        // Self solar generation is never bottlenecked by the 1000W base cap.
-                        float effectiveChargeW = Mathf.Max(st.MaxPowerLimitWatts, st.CurrentSolarWatts);
-                        float capThisStep = Mathf.Min(totalRoom, effectiveChargeW * hours);
-                        expandedAccept[i] = capThisStep;
-                        totalMaxAcceptWh += capThisStep;
-                    }
-
-                    if (totalMaxAcceptWh > 0.0001f)
-                    {
-                        float share = Mathf.Min(1f, surplusWh / totalMaxAcceptWh);
-
+                        float totalMaxAcceptWh = 0f;
+                        var vanillaAccept = new float[vanillaStorages.Count];
                         for (int i = 0; i < vanillaStorages.Count; i++)
                         {
-                            float add = vanillaAccept[i] * share;
-                            if (add > 0f)
-                            {
-                                var vs = vanillaStorages[i];
-                                vs.storedWh = Mathf.Min(vanillaCapWh, vs.storedWh + add);
-                                vs.storageChargeWatt = add / hours;
-                                PersistStorage(vs);
-                            }
+                            var vs = vanillaStorages[i];
+                            float room = Mathf.Max(0f, vanillaCapWh - vs.storedWh);
+                            float capThisStep = Mathf.Min(room, vanillaChargeW * hours);
+                            vanillaAccept[i] = capThisStep;
+                            totalMaxAcceptWh += capThisStep;
                         }
 
+                        var expandedAccept = new float[expandedList.Count];
                         for (int i = 0; i < expandedList.Count; i++)
                         {
-                            float budget = expandedAccept[i] * share;
-                            if (budget > 0f)
+                            var (_, st) = expandedList[i];
+                            float bodyRoom = Mathf.Max(0f, st.BaseCapacityWh - st.BodyStoredWh);
+                            float carRoom = Mathf.Max(0f, st.CarBatteryCapacityWh - st.CarBatteryStoredWh);
+                            float smallRoom = Mathf.Max(0f, st.SmallBatteryMissingWh);
+                            float totalRoom = bodyRoom + carRoom + smallRoom;
+
+                            // Self solar generation is never bottlenecked by the 1000W base cap.
+                            float effectiveChargeW = Mathf.Max(st.MaxPowerLimitWatts, st.CurrentSolarWatts);
+                            float capThisStep = Mathf.Min(totalRoom, effectiveChargeW * hours);
+                            expandedAccept[i] = capThisStep;
+                            totalMaxAcceptWh += capThisStep;
+                        }
+
+                        if (totalMaxAcceptWh > 0.0001f)
+                        {
+                            float share = Mathf.Min(1f, surplusWh / totalMaxAcceptWh);
+
+                            for (int i = 0; i < vanillaStorages.Count; i++)
                             {
-                                var (epd, st) = expandedList[i];
-                                float absorbed = ChargeExpandedStorage(epd, st.BaseCapacityWh, budget);
-                                epd.storageChargeWatt = absorbed / hours;
-                                PersistStorage(epd);
-                                DualSlotManager.NotifySlotVisualsIfOpen(epd);
+                                float add = vanillaAccept[i] * share;
+                                if (add > 0f)
+                                {
+                                    var vs = vanillaStorages[i];
+                                    vs.storedWh = Mathf.Min(vanillaCapWh, vs.storedWh + add);
+                                    vs.storageChargeWatt = add / hours;
+                                    PersistStorage(vs);
+                                }
+                            }
+
+                            for (int i = 0; i < expandedList.Count; i++)
+                            {
+                                float budget = expandedAccept[i] * share;
+                                if (budget > 0f)
+                                {
+                                    var (epd, st) = expandedList[i];
+                                    float absorbed = ChargeExpandedStorage(epd, st.BaseCapacityWh, budget);
+                                    epd.storageChargeWatt = absorbed / hours;
+                                    PersistStorage(epd);
+                                    DualSlotManager.NotifySlotVisualsIfOpen(epd);
+                                }
                             }
                         }
                     }
@@ -407,84 +409,146 @@ namespace ExpandedEnergyStorage
             else
             {
                 float deficitW = totalDemandW - totalGenW;
-                float deficitWh = deficitW * hours;
+                float suppliedFromStorageW = 0f;
 
-                float totalMaxProvideWh = 0f;
-                var vanillaProvide = new float[vanillaStorages.Count];
-                for (int i = 0; i < vanillaStorages.Count; i++)
+                if (hours > 0f)
                 {
-                    var vs = vanillaStorages[i];
-                    float avail = Mathf.Min(Mathf.Max(0f, vs.storedWh), vanillaDischargeW * hours);
-                    vanillaProvide[i] = avail;
-                    totalMaxProvideWh += avail;
-                }
+                    float deficitWh = deficitW * hours;
 
-                var expandedProvide = new float[expandedList.Count];
-                for (int i = 0; i < expandedList.Count; i++)
-                {
-                    var (_, st) = expandedList[i];
-                    float avail = Mathf.Min(Mathf.Max(0f, st.TotalStoredWh), st.MaxPowerLimitWatts * hours);
-                    expandedProvide[i] = avail;
-                    totalMaxProvideWh += avail;
-                }
-
-                float actualDrawnWh = 0f;
-                if (totalMaxProvideWh > 0.0001f && deficitWh > 0.0001f)
-                {
-                    float share = Mathf.Min(1f, deficitWh / totalMaxProvideWh);
-
+                    float totalMaxProvideWh = 0f;
+                    var vanillaProvide = new float[vanillaStorages.Count];
                     for (int i = 0; i < vanillaStorages.Count; i++)
                     {
-                        float draw = vanillaProvide[i] * share;
-                        if (draw > 0f)
-                        {
-                            var vs = vanillaStorages[i];
-                            vs.storedWh = Mathf.Max(0f, vs.storedWh - draw);
-                            vs.storageDischargeWatt = draw / hours;
-                            actualDrawnWh += draw;
-                            PersistStorage(vs);
-                        }
+                        var vs = vanillaStorages[i];
+                        float avail = Mathf.Min(Mathf.Max(0f, vs.storedWh), vanillaDischargeW * hours);
+                        vanillaProvide[i] = avail;
+                        totalMaxProvideWh += avail;
                     }
 
+                    var expandedProvide = new float[expandedList.Count];
                     for (int i = 0; i < expandedList.Count; i++)
                     {
-                        float request = expandedProvide[i] * share;
-                        if (request > 0f)
+                        var (_, st) = expandedList[i];
+                        float avail = Mathf.Min(Mathf.Max(0f, st.TotalStoredWh), st.MaxPowerLimitWatts * hours);
+                        expandedProvide[i] = avail;
+                        totalMaxProvideWh += avail;
+                    }
+
+                    float actualDrawnWh = 0f;
+                    if (totalMaxProvideWh > 0.0001f && deficitWh > 0.0001f)
+                    {
+                        float share = Mathf.Min(1f, deficitWh / totalMaxProvideWh);
+
+                        for (int i = 0; i < vanillaStorages.Count; i++)
                         {
-                            var (epd, _) = expandedList[i];
-                            float drawn = DischargeExpandedStorage(epd, request);
-                            epd.storageDischargeWatt = drawn / hours;
-                            actualDrawnWh += drawn;
-                            PersistStorage(epd);
-                            DualSlotManager.NotifySlotVisualsIfOpen(epd);
+                            float draw = vanillaProvide[i] * share;
+                            if (draw > 0f)
+                            {
+                                var vs = vanillaStorages[i];
+                                vs.storedWh = Mathf.Max(0f, vs.storedWh - draw);
+                                vs.storageDischargeWatt = draw / hours;
+                                actualDrawnWh += draw;
+                                PersistStorage(vs);
+                            }
+                        }
+
+                        for (int i = 0; i < expandedList.Count; i++)
+                        {
+                            float request = expandedProvide[i] * share;
+                            if (request > 0f)
+                            {
+                                var (epd, _) = expandedList[i];
+                                float drawn = DischargeExpandedStorage(epd, request);
+                                epd.storageDischargeWatt = drawn / hours;
+                                actualDrawnWh += drawn;
+                                PersistStorage(epd);
+                                DualSlotManager.NotifySlotVisualsIfOpen(epd);
+                            }
                         }
                     }
+
+                    suppliedFromStorageW = actualDrawnWh / hours;
+                }
+                else
+                {
+                    // Zero-dt tick: compute instantaneous supply ratio without mutating stored energy
+                    // so consumers never flicker off on zero-dt frames.
+                    float maxInstantW = 0f;
+                    for (int i = 0; i < vanillaStorages.Count; i++)
+                    {
+                        if (vanillaStorages[i].storedWh > 0.0001f)
+                            maxInstantW += vanillaDischargeW;
+                    }
+                    for (int i = 0; i < expandedList.Count; i++)
+                    {
+                        var (_, st) = expandedList[i];
+                        if (st.TotalStoredWh > 0.0001f)
+                            maxInstantW += st.MaxPowerLimitWatts;
+                    }
+                    suppliedFromStorageW = Mathf.Min(deficitW, maxInstantW);
                 }
 
-                float totalSuppliedW = totalGenW + (actualDrawnWh / hours);
+                float totalSuppliedW = totalGenW + suppliedFromStorageW;
                 supplyRatio = totalDemandW > 0.0001f ? Mathf.Clamp01(totalSuppliedW / totalDemandW) : 1f;
             }
 
-            // 4. Apply supply ratio to all consumers in this grid
+            // 4. Apply supply ratio AND reserveWattage to all consumers in this grid.
+            // Vanilla UpdateAllProductionData recomputes consumer.powerInputSufficientFloat from
+            // consumer.reserveWattage / attr.electricWattage right after SolveElectricGrids!
             if (grid.consumers != null)
             {
                 for (int i = 0; i < grid.consumers.Count; i++)
                 {
                     var c = grid.consumers[i];
-                    if (c == null || !c.craftFinishFlag) continue;
+                    if (c == null || !c.craftFinishFlag || c.terrainObjectAttr == null) continue;
 
+                    c.gridSupplyFactor = supplyRatio;
                     if (c.powerSwitchOff)
                     {
+                        c.reserveWattage = 0f;
                         c.powerInputSufficientFloat = 0f;
-                        c.gridSupplyFactor = 0f;
                     }
                     else
                     {
+                        float ratedW = Mathf.Max(0f, c.terrainObjectAttr.electricWattage);
+                        c.reserveWattage = ratedW * supplyRatio;
                         c.powerInputSufficientFloat = supplyRatio;
-                        c.gridSupplyFactor = supplyRatio;
                         if (supplyRatio >= 0.99f)
                             _expandedGridSatisfiedConsumers.Add(c.Pointer);
                     }
+                }
+            }
+
+            // 5. Propagate gridSupplyFactor to generators/poles/storages and clear generator reserveWattage
+            // (matches vanilla SolveElectricGrids tail).
+            if (grid.generators != null)
+            {
+                for (int i = 0; i < grid.generators.Count; i++)
+                {
+                    var g = grid.generators[i];
+                    if (g == null) continue;
+                    g.gridSupplyFactor = supplyRatio;
+                    g.reserveWattage = 0f;
+                }
+            }
+
+            if (grid.poles != null)
+            {
+                for (int i = 0; i < grid.poles.Count; i++)
+                {
+                    var p = grid.poles[i];
+                    if (p == null) continue;
+                    p.gridSupplyFactor = supplyRatio;
+                }
+            }
+
+            if (grid.storages != null)
+            {
+                for (int i = 0; i < grid.storages.Count; i++)
+                {
+                    var s = grid.storages[i];
+                    if (s == null) continue;
+                    s.gridSupplyFactor = supplyRatio;
                 }
             }
         }

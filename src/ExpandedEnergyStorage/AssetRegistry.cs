@@ -51,7 +51,9 @@ namespace ExpandedEnergyStorage
             cloned.chineseName = "扩展储能模块";
             cloned.englishName = "Expanded Energy Storage";
             cloned.chineseDescription = BuildFacilityDescription(true);
-            cloned.spriteName = ModConstants.ExpandedStorageSpriteSheet;
+            // Keep vanilla spriteName as a safe fallback for build ghosts / damage overlays;
+            // live direction sprites and build icons are overridden by ID hooks below.
+            cloned.spriteName = vanillaAttr.spriteName;
             cloned.weight = 45f;
             cloned.canMove = true;
             cloned.isProductionObject = true;
@@ -364,7 +366,8 @@ namespace ExpandedEnergyStorage
         {
             if (m_attr != null && m_attr.id == ModConstants.ExpandedStorageId)
             {
-                var sprites = TextureTintUtil.GetExpandedStorageDirectionSprites();
+                int spriteIndex = m_objectData != null ? m_objectData.spriteIndex : 0;
+                var sprites = TextureTintUtil.GetExpandedStorageDirectionSprites(spriteIndex);
                 if (sprites != null && sprites.Length > 0)
                 {
                     __result = sprites;
