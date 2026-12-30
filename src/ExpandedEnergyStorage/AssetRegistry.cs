@@ -100,14 +100,11 @@ namespace ExpandedEnergyStorage
 
         private static string BuildFacilityDescription(bool zh)
         {
-            var cfg = ExpandedEnergyStoragePlugin.Settings;
             if (zh)
             {
-                return $"内置电池槽({cfg.BatterySlotWidth.Value}x{cfg.BatterySlotHeight.Value})与太阳能板槽({cfg.SolarSlotWidth.Value}x{cfg.SolarSlotHeight.Value})的扩展储能模块。" +
-                       $"本体储电{cfg.BaseCapacityWh.Value:0}Wh；放入电瓶可扩展总电量与充放功率并参与供电，其他小电池仅在有富余电力或露天太阳能发电时充电。";
+                return "内置电池槽与太阳能板槽的扩展储能模块。放入电瓶可扩展总电量与功率，小电池仅充电。";
             }
-            return $"Expanded energy storage with a Battery Slot ({cfg.BatterySlotWidth.Value}x{cfg.BatterySlotHeight.Value}) and Solar Slot ({cfg.SolarSlotWidth.Value}x{cfg.SolarSlotHeight.Value}). " +
-                   $"Base capacity {cfg.BaseCapacityWh.Value:0}Wh. Car batteries expand total capacity and power output; other batteries charge only when surplus power or outdoor sunlight is available.";
+            return "Expanded energy storage with battery and solar slots. Car batteries expand capacity and power; other batteries are charge-only.";
         }
 
         // ------------------------------------------------------------------
