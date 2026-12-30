@@ -1,0 +1,14 @@
+# Build outputs
+bin/
+obj/
+dist/
+*.dll
+*.pdb
+*.nupkg
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
